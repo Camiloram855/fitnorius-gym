@@ -71,7 +71,7 @@ export default function PromoBanner() {
           style={{ aspectRatio: ratio }}
         >
           {imageSrc && (
-            <ProductImage
+            <ProductImage profile="banner"
               src={imageSrc}
               alt="Promociones"
               className="absolute inset-0 h-full w-full object-cover"

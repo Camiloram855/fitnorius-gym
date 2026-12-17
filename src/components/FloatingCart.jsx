@@ -112,7 +112,7 @@ export default function FloatingCart() {
               <ul className="min-h-0 flex-1 divide-y divide-white/[0.07] overflow-y-auto overscroll-contain px-5">
                 {cartItems.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 py-4">
-                    <ProductImage
+                    <ProductImage profile="thumbnail"
                       src={buildImageUrl(item.image || item.imageUrl, API_URL)}
                       alt={item.name}
                       className="h-[68px] w-[68px] shrink-0 rounded-xl border border-white/10 bg-white/5 object-cover"

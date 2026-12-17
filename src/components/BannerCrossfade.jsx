@@ -1,40 +1,54 @@
 import { useEffect, useRef, useState } from "react";
+import ResponsiveImage from "./ResponsiveImage";
+import { responsiveImage } from "../utils/responsiveImages";
 
-export default function BannerCrossfade({ src, alt }) {
+export default function BannerCrossfade({ src, nextSrc, alt }) {
   const [displayed, setDisplayed] = useState(src);
-  const incomingRef = useRef(null);
+  const [loaded, setLoaded] = useState(null);
+  const animation = useRef(null);
+
+  useEffect(() => () => animation.current?.cancel(), [src]);
 
   useEffect(() => {
-    if (src === displayed) return;
-    const incoming = incomingRef.current;
-    let cancelled = false;
-    let animation;
-    async function reveal() {
+    if (loaded !== src || !nextSrc || nextSrc === src) return;
+    const connection = navigator.connection;
+    if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+
+    const next = new Image();
+    next.fetchPriority = "low";
+    const candidates = responsiveImage(nextSrc, "banner");
+    if (candidates) {
+      next.sizes = candidates.sizes;
+      next.srcset = candidates.srcSet;
+    }
+    next.src = nextSrc;
+  }, [loaded, src, nextSrc]);
+
+  const reveal = async (event) => {
+    const image = event.currentTarget;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      animation.current?.cancel();
+      animation.current = image.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 750, easing: "ease-in-out", fill: "forwards",
+      });
       try {
-        await incoming.decode();
-        if (cancelled) return;
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          setDisplayed(src);
-          return;
-        }
-        animation = incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 750, easing: "ease-in-out", fill: "forwards",
-        });
-        await animation.finished;
-        if (!cancelled) setDisplayed(src);
+        await animation.current.finished;
       } catch {
-        // Keep the previous banner if the next image cannot be loaded.
+        return; // A newer selection cancelled this transition.
       }
     }
-    reveal();
-    return () => { cancelled = true; animation?.cancel(); };
-  }, [src, displayed]);
+    setDisplayed(src);
+    setLoaded(src);
+  };
 
   return (
     <>
-      <img src={displayed} alt={src === displayed ? alt : ""} className="absolute inset-0 h-full w-full object-contain" />
-      {src !== displayed && <img key={src} ref={incomingRef} src={src} alt={alt}
-        className="absolute inset-0 h-full w-full bg-neutral-950 object-contain" style={{ opacity: 0 }} />}
+      <ResponsiveImage profile="banner" src={displayed} alt={src === displayed ? alt : ""}
+        fetchPriority="high" onLoad={() => setLoaded(displayed)}
+        className="absolute inset-0 h-full w-full object-contain" />
+      {src !== displayed && <ResponsiveImage key={src} profile="banner" src={src} alt={alt}
+        onLoad={reveal} className="absolute inset-0 h-full w-full bg-neutral-950 object-contain"
+        style={{ opacity: 0 }} />}
     </>
   );
 }

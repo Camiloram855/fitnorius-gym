@@ -1,3 +1,4 @@
+import ResponsiveImage from "./ResponsiveImage";
 import { useEffect, useState } from "react";
 import { PLACEHOLDER_IMAGE } from "../utils/images";
 
@@ -28,7 +29,7 @@ export default function ProductImage({
   }, [src]);
 
   return (
-    <img
+    <ResponsiveImage
       src={isBroken ? PLACEHOLDER_IMAGE : src}
       alt={alt}
       className={className}

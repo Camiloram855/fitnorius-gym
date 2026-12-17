@@ -33,9 +33,9 @@ export default function ProductImageCrossfade({ src, alt }) {
 
   return (
     <>
-      <ProductImage src={displayed} alt={src === displayed ? alt : ""} eager
+      <ProductImage profile="detail" fetchPriority="high" src={displayed} alt={src === displayed ? alt : ""} eager
         className="absolute inset-0 h-full w-full object-cover" />
-      {src !== displayed && <ProductImage key={src || "placeholder"} ref={incomingRef}
+      {src !== displayed && <ProductImage profile="detail" fetchPriority="high" key={src || "placeholder"} ref={incomingRef}
         src={src} alt={alt} eager onLoad={reveal}
         className="absolute inset-0 h-full w-full bg-[#15121b] object-cover"
         style={{ opacity: 0 }} />}

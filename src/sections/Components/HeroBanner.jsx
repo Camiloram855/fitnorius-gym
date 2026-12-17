@@ -147,7 +147,11 @@ export default function HeroBanner({ image }) {
       <section className="relative overflow-hidden w-full bg-neutral-950">
         <div className="relative w-full aspect-[8/3] bg-neutral-950">
           {finalImage && (
-            <BannerCrossfade src={finalImage} alt={`Banner ${currentIndex + 1}`} />
+            <BannerCrossfade
+              src={finalImage}
+              nextSrc={bannerItems[(currentIndex + 1) % bannerItems.length]?.imageUrl}
+              alt={`Banner ${currentIndex + 1}`}
+            />
           )}
 
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-transparent" />
