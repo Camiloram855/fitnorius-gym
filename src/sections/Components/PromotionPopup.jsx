@@ -49,7 +49,7 @@ export default function PromotionPopup() {
       return;
     }
 
-    if (sessionStorage.getItem(STORAGE_KEY) === "1") {
+    if (sessionStorage.getItem(STORAGE_KEY) === popup.imageUrl) {
       setMounted(false);
       return;
     }
@@ -66,7 +66,7 @@ export default function PromotionPopup() {
 
   const handleClose = () => {
     setClosing(true);
-    sessionStorage.setItem(STORAGE_KEY, "1");
+    sessionStorage.setItem(STORAGE_KEY, popup.imageUrl);
 
     setTimeout(() => {
       setMounted(false);
@@ -113,6 +113,7 @@ export default function PromotionPopup() {
         {/* Imagen sin recorte */}
         <img
           src={popup.imageUrl}
+          onError={() => setMounted(false)}
           alt="Promoción especial"
           onClick={(e) => e.stopPropagation()}
           className="

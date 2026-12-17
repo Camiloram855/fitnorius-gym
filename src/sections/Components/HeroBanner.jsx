@@ -1,6 +1,7 @@
+import { IMAGE_TYPES, validateUpload, readUpload } from "../../api/imageUpload";
 import BannerCrossfade from "../../components/BannerCrossfade";
 import GradientBlinds from "../../components/backgrounds/GradientBlinds";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../../api/client";
 import API_URL from "../../config";
 import SearchSection from "./SearchSection";
@@ -28,6 +29,8 @@ function normalizeBannerItem(item, apiUrl) {
 }
 
 export default function HeroBanner({ image }) {
+  const [uploadError, setUploadError] = useState("");
+  const [busy, setBusy] = useState(true);
   const [bannerItems, setBannerItems] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showManager, setShowManager] = useState(false);
@@ -35,7 +38,7 @@ export default function HeroBanner({ image }) {
 
   const fallbackImage = getOptimizedImage(image) || null;
 
-  const loadBanners = async () => {
+  const loadBanners = useCallback(async () => {
     try {
       const res = await apiFetch(`${API_URL}/api/banner/all`);
       if (!res.ok) throw new Error("Error al cargar banners");
@@ -57,12 +60,14 @@ export default function HeroBanner({ image }) {
       console.error("Error al obtener banners:", err);
       setBannerItems(fallbackImage ? [{ id: null, imageUrl: fallbackImage }] : []);
       setCurrentIndex(0);
+    } finally {
+      setBusy(false);
     }
-  };
+  }, [fallbackImage]);
 
   useEffect(() => {
     loadBanners();
-  }, [API_URL, fallbackImage]);
+  }, [loadBanners]);
 
   useEffect(() => {
     if (bannerItems.length <= 1) return;
@@ -85,22 +90,22 @@ export default function HeroBanner({ image }) {
     formData.append("file", file);
 
     try {
+      setBusy(true);
+      setUploadError("");
+      validateUpload(file);
       const res = await apiFetch(`${API_URL}/api/banner/upload`, {
         method: "POST",
         body: formData,
       });
 
-      if (!res.ok) throw new Error("Error al subir el banner");
-      const data = await res.json();
-
-      const newItem = normalizeBannerItem(data, API_URL);
-      if (newItem?.imageUrl) {
-        setBannerItems((prev) => [...prev, newItem]);
-        setCurrentIndex((prev) => prev + 1);
-      }
+      const newItem = normalizeBannerItem(await readUpload(res), API_URL);
+      const next = [...bannerItems.filter(item => item.id != null), newItem];
+      setBannerItems(next);
+      setCurrentIndex(next.length - 1);
     } catch (err) {
-      console.error("Error al subir banner:", err);
+      setUploadError(err.message);
     } finally {
+      setBusy(false);
       e.target.value = "";
     }
   };
@@ -171,16 +176,18 @@ export default function HeroBanner({ image }) {
           {isAdmin && (
             <div className="absolute top-3 right-3 sm:top-5 sm:right-5 z-20 flex flex-wrap gap-2">
               <label className="cursor-pointer bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition">
-                Agregar
+                {busy ? "Cargando…" : "Agregar"}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_TYPES}
+                  disabled={busy}
                   onChange={handleBannerUpload}
                   className="hidden"
                 />
               </label>
 
               <button
+                disabled={busy}
                 onClick={() => setShowManager(true)}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition"
               >
@@ -189,6 +196,7 @@ export default function HeroBanner({ image }) {
 
               {bannerItems.length > 0 && (
                 <button
+                  disabled={busy}
                   onClick={handleResetBanner}
                   className="bg-gray-700 hover:bg-gray-800 text-white px-3 py-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition"
                 >
@@ -198,6 +206,7 @@ export default function HeroBanner({ image }) {
             </div>
           )}
         </div>
+        {isAdmin && uploadError && <p role="alert" className="bg-red-950 p-3 text-center text-sm text-white">{uploadError}</p>}
       </section>
 
       {showManager && isAdmin && (
