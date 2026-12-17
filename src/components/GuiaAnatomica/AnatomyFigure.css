@@ -1,0 +1,30 @@
+.anatomy-region {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  cursor: pointer;
+  outline: none;
+  transition: fill 180ms ease, stroke 180ms ease;
+}
+
+.anatomy-region[data-hovered="true"] {
+  fill: rgb(255 255 255 / 8%);
+  stroke: rgb(255 255 255 / 55%);
+}
+
+.anatomy-region[aria-pressed="true"] {
+  fill: rgb(139 64 255 / 64%);
+  stroke: #d4b6ff;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 4px rgb(136 62 255 / 55%));
+}
+
+.anatomy-region:focus-visible {
+  stroke: white;
+  stroke-width: 2.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anatomy-region { transition: none; }
+}

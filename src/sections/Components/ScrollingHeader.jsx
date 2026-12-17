@@ -1,3 +1,4 @@
+import { IMAGE_TYPES, validateUpload, readUpload } from "../../api/imageUpload";
 import { useState, useEffect } from "react";
 import { apiFetch } from "../../api/client";
 import { Link } from "react-router-dom";
@@ -28,6 +29,8 @@ const ScrollingHeader = () => {
   const [promoPreview, setPromoPreview] = useState("");
   const [promoActive, setPromoActive] = useState(true);
   const [promoCurrent, setPromoCurrent] = useState(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState("");
   const [promoSaving, setPromoSaving] = useState(false);
   const [promoDeleting, setPromoDeleting] = useState(false);
 
@@ -44,28 +47,25 @@ const ScrollingHeader = () => {
   useEffect(() => {
     if (!isAdmin || !showPromoModal) return;
 
-    apiFetch(`${API_URL}/api/promotion-popup`)
-      .then((res) => res.json())
+    let cancelled = false;
+    apiFetch(`${API_URL}/api/promotion-popup`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("No se pudo consultar el popup.");
+        return res.status === 204 ? null : res.json();
+      })
       .then((data) => {
-        if (!data) {
-          setPromoCurrent(null);
-          setPromoActive(true);
-          setPromoPreview("");
-          setPromoFile(null);
-          return;
-        }
-
+        if (cancelled) return;
         setPromoCurrent(data);
-        setPromoActive(Boolean(data.active));
-        setPromoPreview(data.imageUrl || "");
-        setPromoFile(null);
+        setPromoActive(data ? Boolean(data.active) : true);
+        setPromoPreview(data?.imageUrl || "");
       })
       .catch(() => {
-        setPromoCurrent(null);
-        setPromoActive(true);
-        setPromoPreview("");
-        setPromoFile(null);
+        if (!cancelled) setPromoError("No se pudo consultar el popup. Cierra y vuelve a abrir el panel.");
+      })
+      .finally(() => {
+        if (!cancelled) setPromoLoading(false);
       });
+    return () => { cancelled = true; };
   }, [isAdmin, showPromoModal]);
 
   useEffect(() => {
@@ -155,6 +155,10 @@ const ScrollingHeader = () => {
 
   const openPromoModal = () => {
     if (!isAdmin) return;
+    setPromoLoading(true);
+    setPromoError("");
+    setPromoCurrent(null);
+    setPromoActive(true);
     setShowPromoModal(true);
   };
 
@@ -167,6 +171,7 @@ const ScrollingHeader = () => {
   const handlePromoFileChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    setPromoError("");
     setPromoFile(file);
     event.target.value = "";
   };
@@ -185,6 +190,8 @@ const ScrollingHeader = () => {
 
     try {
       setPromoSaving(true);
+      setPromoError("");
+      if (promoFile) validateUpload(promoFile);
       const formData = new FormData();
 
       if (promoFile) {
@@ -198,17 +205,13 @@ const ScrollingHeader = () => {
         body: formData,
       });
 
-      if (!response.ok) {
-        throw new Error("No se pudo guardar el popup promocional");
-      }
-
-      const savedPopup = await response.json();
+      const savedPopup = await readUpload(response);
       setPromoCurrent(savedPopup);
       setPromoPreview(savedPopup?.imageUrl || "");
       closePromoModal();
       window.dispatchEvent(new Event("promotion-popup-updated"));
     } catch (error) {
-      console.error("Error guardando popup promocional:", error);
+      setPromoError(error.message);
     } finally {
       setPromoSaving(false);
     }
@@ -328,7 +331,8 @@ const ScrollingHeader = () => {
               <input
                 id="promo-popup-upload"
                 type="file"
-                accept="image/*,.gif,image/gif"
+                accept={IMAGE_TYPES}
+                disabled={promoLoading || promoSaving}
                 className="sr-only"
                 onChange={handlePromoFileChange}
               />
@@ -341,12 +345,13 @@ const ScrollingHeader = () => {
                 <span className="mt-3 text-sm font-semibold text-gray-800">
                   Subir o reemplazar imagen
                 </span>
-                <span className="mt-1 text-xs text-gray-500">PNG, JPG, WEBP o GIF</span>
+                <span className="mt-1 text-xs text-gray-500">PNG, JPG, WEBP, AVIF o GIF · Máx. 10 MB</span>
               </label>
 
               <label className="mt-4 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
                 <input
                   type="checkbox"
+                  disabled={promoLoading || promoSaving}
                   checked={!promoActive}
                   onChange={(event) => setPromoActive(!event.target.checked)}
                   className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
@@ -362,10 +367,11 @@ const ScrollingHeader = () => {
                 imagen este guardada.
               </p>
 
+              {promoError && <p role="alert" className="mt-3 text-sm text-red-700">{promoError}</p>}
               <button
                 type="button"
                 onClick={handlePromoAction}
-                disabled={promoSaving}
+                disabled={promoLoading || promoSaving}
                 className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:from-purple-700 hover:to-fuchsia-700 ${
                   promoSaving ? "cursor-wait opacity-80" : "cursor-pointer"
                 }`}

@@ -24,6 +24,7 @@ export default function ModalShell({
   tone = "light",
   children,
   labelledBy = "admin-modal-title",
+  className = "",
 }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -67,13 +68,14 @@ export default function ModalShell({
           // 90vh como respaldo y 90dvh para ignorar la barra del navegador.
           "max-h-[88vh] max-h-[88dvh] overflow-y-auto overscroll-contain",
           widths[size],
-          isDark ? "bg-gray-900 text-white" : "bg-white text-gray-900",
+          isDark ? "bg-[#130c1f] text-white border border-purple-500/20" : "bg-white text-gray-900",
+          className,
         ].join(" ")}
         onClick={(event) => event.stopPropagation()}
       >
         <div
           className={`sticky top-0 z-10 flex items-start justify-between gap-3 border-b px-4 py-3 sm:px-6 ${
-            isDark ? "border-white/10 bg-gray-900" : "border-gray-200 bg-white"
+            isDark ? "border-purple-500/15 bg-[#130c1f]/95 backdrop-blur" : "border-gray-200 bg-white"
           }`}
         >
           <div className="min-w-0">

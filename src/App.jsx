@@ -5,8 +5,10 @@ import { lazy, Suspense, useLayoutEffect } from "react";
 import { LoadingProvider, LoaderLogo } from "./components/GlobalLoader";
 import Catalog from "./pages/Catalog";
 import { CartProvider } from "./pages/CartContext";
+import { AuthProvider } from "./pages/AuthContext";
 const Landing = lazy(() => import("./pages/Landing"));
 const Promociones = lazy(() => import("./pages/Promociones"));
+const GuiaAnatomica = lazy(() => import("./pages/GuiaAnatomica"));
 
 // 🔄 Nuevo componente global para controlar el scroll en TODAS las rutas
 function ScrollToTopOnRouteChange() {
@@ -37,6 +39,16 @@ function AppContent() {
           path="/landing"
           element={
             <Landing />
+          }
+        />
+
+        {/* Ruta de la guía anatómica interactiva (frontend editorial) */}
+        <Route
+          path="/guia-anatomica"
+          element={
+            <AuthProvider>
+              <GuiaAnatomica />
+            </AuthProvider>
           }
         />
 
