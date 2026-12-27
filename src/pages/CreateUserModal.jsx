@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createUser, fetchPasswordPolicy, listUsers } from "../api/client";
+import { createUser, fetchPasswordPolicy, listUsers, setGuideAccess } from "../api/client";
 
 /**
  * Lista equivalente a la del backend, usada solo si el endpoint de política no
@@ -44,6 +44,7 @@ function isEmailValid(email) {
 
 export default function CreateUserModal({ onClose }) {
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState("GUIA_LECTOR");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [rules, setRules] = useState(FALLBACK_RULES);
@@ -51,6 +52,7 @@ export default function CreateUserModal({ onClose }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [updatingAccess, setUpdatingAccess] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -110,9 +112,10 @@ export default function CreateUserModal({ onClose }) {
     setIsSaving(true);
 
     try {
-      const created = await createUser(email.trim(), password);
+      const created = await createUser(email.trim(), password, role);
       setNotice(`Usuario ${created.email} creado. Ya puede iniciar sesión con ese correo.`);
       setEmail("");
+      setRole("GUIA_LECTOR");
       setPassword("");
       setConfirmPassword("");
       setUsers(await listUsers());
@@ -126,6 +129,21 @@ export default function CreateUserModal({ onClose }) {
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleGuideAccess = async (user) => {
+    setUpdatingAccess(user.id);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await setGuideAccess(user.id, !user.enabled);
+      setUsers((current) => current.map((account) => account.id === updated.id ? updated : account));
+      setNotice(updated.enabled ? "Acceso a la guía concedido." : "Acceso a la guía revocado.");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setUpdatingAccess(null);
     }
   };
 
@@ -158,6 +176,17 @@ export default function CreateUserModal({ onClose }) {
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
+          <label className="mb-4 block text-sm font-semibold">
+            Rol
+            <select
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+              className="mt-1 w-full rounded-lg border border-white/20 bg-gray-800 px-3 py-2 text-white"
+            >
+              <option value="GUIA_LECTOR">Lector de la Guía Anatómica</option>
+              <option value="ADMIN">Administrador</option>
+            </select>
+          </label>
           <div className="mb-4">
             <label className="mb-1 block font-semibold" htmlFor="new-user-email">
               Correo electrónico
@@ -283,7 +312,20 @@ export default function CreateUserModal({ onClose }) {
               {users.map((user) => (
                 <li key={user.id} className="flex items-center justify-between gap-3">
                   <span className="truncate">{user.email}</span>
-                  <span className="shrink-0 text-xs text-gray-500">{user.role}</span>
+                  <span className="shrink-0 text-xs text-gray-300">
+                    {user.role === "GUIA_LECTOR" ? (user.enabled ? "Lector" : "Revocado") : user.role}
+                  </span>
+                  {user.role === "GUIA_LECTOR" && (
+                    <button
+                      type="button"
+                      disabled={updatingAccess !== null}
+                      onClick={() => handleGuideAccess(user)}
+                      aria-label={`${user.enabled ? "Revocar" : "Restaurar"} acceso de ${user.email}`}
+                      className="min-h-11 shrink-0 text-xs font-semibold text-violet-200 underline disabled:opacity-50"
+                    >
+                      {user.enabled ? "Revocar" : "Restaurar"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

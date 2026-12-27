@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import CreateUserModal from "./CreateUserModal";
 
 export default function Login() {
-  const { isAdmin, user, initializing, login, logout } = useAuth();
+  const { isAdmin, canReadGuide, user, initializing, login, logout } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -18,7 +19,7 @@ export default function Login() {
 
     try {
       await login(credentials.username, credentials.password);
-      navigate("/", { replace: true });
+      navigate(state?.fromGuide ? "/guia-anatomica" : "/", { replace: true });
     } catch (requestError) {
       if (requestError?.status === 429) {
         setError("Demasiados intentos. Espera unos minutos antes de volver a intentarlo.");
@@ -45,7 +46,7 @@ export default function Login() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white px-6">
-      {!isAdmin ? (
+      {!user ? (
         <>
           <h1 className="text-3xl font-bold mb-6">Iniciar sesión</h1>
 
@@ -110,18 +111,25 @@ export default function Login() {
         </>
       ) : (
         <div className="w-full max-w-sm text-center">
-          <h1 className="text-2xl font-bold mb-1">Sesión administrativa activa</h1>
+          <h1 className="text-2xl font-bold mb-1">Sesión activa</h1>
           {user?.username && (
             <p className="text-sm text-gray-400 mb-6 break-all">{user.username}</p>
           )}
 
           <div className="flex flex-col gap-3">
-            <button
-              onClick={() => setShowCreateUser(true)}
-              className="bg-purple-600 hover:bg-purple-700 px-6 py-2 rounded font-semibold"
-            >
-              Crear usuario
-            </button>
+            {canReadGuide && (
+              <Link to="/guia-anatomica" className="rounded bg-violet-700 px-6 py-2 font-semibold hover:bg-violet-600">
+                Abrir Guía Anatómica
+              </Link>
+            )}
+            {isAdmin && (
+              <button
+                onClick={() => setShowCreateUser(true)}
+                className="bg-purple-600 hover:bg-purple-700 px-6 py-2 rounded font-semibold"
+              >
+                Gestionar usuarios
+              </button>
+            )}
             <button
               onClick={handleLogout}
               className="bg-red-600 hover:bg-red-700 px-6 py-2 rounded font-semibold"
@@ -130,11 +138,7 @@ export default function Login() {
             </button>
           </div>
 
-          <p className="mt-6 text-xs text-gray-500">
-            El botón de crear usuario solo aparece con una sesión de administrador.
-          </p>
-
-          {showCreateUser && (
+          {isAdmin && showCreateUser && (
             <CreateUserModal onClose={() => setShowCreateUser(false)} />
           )}
         </div>

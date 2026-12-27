@@ -1,11 +1,11 @@
 // src/App.jsx
-import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense, useLayoutEffect } from "react";
 
 import { LoadingProvider, LoaderLogo } from "./components/GlobalLoader";
 import Catalog from "./pages/Catalog";
 import { CartProvider } from "./pages/CartContext";
-import { AuthProvider } from "./pages/AuthContext";
+import { AuthProvider, useAuth } from "./pages/AuthContext";
 const Landing = lazy(() => import("./pages/Landing"));
 const Promociones = lazy(() => import("./pages/Promociones"));
 const GuiaAnatomica = lazy(() => import("./pages/GuiaAnatomica"));
@@ -27,6 +27,25 @@ function ScrollToTopOnRouteChange() {
 }
 
 
+function GuideRoute() {
+  const { user, canReadGuide, initializing } = useAuth();
+  if (initializing) {
+    return <div className="min-h-screen bg-black"><LoaderLogo /></div>;
+  }
+  if (!user) {
+    return <Navigate to="/login" state={{ fromGuide: true }} replace />;
+  }
+  if (!canReadGuide) {
+    return (
+      <main className="min-h-screen bg-[#100b18] px-6 py-16 text-center text-white">
+        <h1 className="text-2xl font-bold">Tu cuenta no tiene acceso a la guía</h1>
+        <Link to="/" className="mt-5 inline-block text-violet-200 underline">Volver al catálogo</Link>
+      </main>
+    );
+  }
+  return <GuiaAnatomica />;
+}
+
 function AppContent() {
   return (
     <>
@@ -46,9 +65,7 @@ function AppContent() {
         <Route
           path="/guia-anatomica"
           element={
-            <AuthProvider>
-              <GuiaAnatomica />
-            </AuthProvider>
+            <GuideRoute />
           }
         />
 
@@ -74,7 +91,7 @@ function App() {
   return (
     <Router>
       <LoadingProvider>
-        <AppContent />
+        <AuthProvider><AppContent /></AuthProvider>
       </LoadingProvider>
     </Router>
   );

@@ -1,0 +1,28 @@
+.anatomy-guide {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.anatomy-guide :where(button, a, select, input, textarea):focus-visible {
+  outline: 2px solid #dec9ff;
+  outline-offset: 2px;
+}
+
+.anatomy-guide :where(#mapa-muscular, #ejercicios-anatomia) {
+  scroll-margin-top: 1rem;
+}
+
+.anatomy-guide :where(#mapa-muscular, #ejercicios-anatomia):focus-visible {
+  outline: 2px solid #dec9ff;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anatomy-guide *,
+  .anatomy-guide *::before,
+  .anatomy-guide *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

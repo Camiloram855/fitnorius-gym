@@ -64,6 +64,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         isAdmin: user?.role === "ADMIN",
+        canReadGuide: user?.role === "ADMIN" || user?.role === "GUIA_LECTOR",
         initializing,
         login,
         logout,

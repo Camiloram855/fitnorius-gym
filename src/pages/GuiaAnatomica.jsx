@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 
 import {
   AnatomyModel,
@@ -10,8 +10,8 @@ import {
   RoutineFilters,
 } from '../components/GuiaAnatomica';
 import FluxLines from '../components/backgrounds/FluxLines';
+import './GuiaAnatomica.css';
 import ModalShell from '../components/ModalShell.jsx';
-import { MUSCLE_GROUPS } from '../data/guiaAnatomica';
 import { useAuth } from './AuthContext.jsx';
 import { formatCurrency } from '../utils/promo.js';
 import {
@@ -26,8 +26,6 @@ import {
   updateAnatomyMuscle,
   uploadAnatomyExerciseVideo,
 } from '../api/anatomy.js';
-
-const QUICK_ACCESS_MUSCLES = ['pectorales', 'dorsales', 'cuadriceps', 'hombros', 'gluteos'];
 
 const EMPTY_EXERCISE = {
   name: '',
@@ -55,26 +53,6 @@ function normalizeGuide(groups) {
 
 function isDbId(id) {
   return Number.isInteger(id) && id > 0;
-}
-
-function mergeWithLocal(apiMap) {
-  // Usa local como base (estructura/orden) y sobreescribe con datos de API cuando existan.
-  const merged = {};
-  for (const [slug, local] of Object.entries(MUSCLE_GROUPS)) {
-    const api = apiMap[slug];
-    merged[slug] = api
-      ? {
-          ...local,
-          ...api,
-          views: api.views?.length ? api.views : local.views,
-          primaryFunctions: api.primaryFunctions?.length ? api.primaryFunctions : local.primaryFunctions,
-          // Si la API respondió para este grupo, confiar en sus ejercicios (aunque sea []).
-          // El fallback local (IDs tipo "pec-1") solo se usa cuando no hay datos de API.
-          exercises: Array.isArray(api.exercises) ? api.exercises : local.exercises,
-        }
-      : local;
-  }
-  return merged;
 }
 
 function exerciseToForm(ex) {
@@ -116,11 +94,11 @@ const textAreaCls = `${inputCls} min-h-[96px] resize-y`;
 
 /**
  * Guía anatómica interactiva de Fitnorios.
- * Contenido cargado desde API (BD) con fallback local. Admin puede editar y subir videos.
+ * Contenido cargado desde la API autorizada. Admin puede editar y subir videos.
  */
 export default function GuiaAnatomica() {
-  const { isAdmin } = useAuth();
-  const [guideMap, setGuideMap] = useState(() => mergeWithLocal({}));
+  const { isAdmin, logout } = useAuth();
+  const [guideMap, setGuideMap] = useState({});
   const [loadingGuide, setLoadingGuide] = useState(true);
   const [guideError, setGuideError] = useState(null);
 
@@ -162,12 +140,12 @@ export default function GuiaAnatomica() {
     setGuideError(null);
     try {
       const data = await fetchAnatomyGuide();
-      const apiMap = normalizeGuide(data?.groups);
-      setGuideMap(mergeWithLocal(apiMap));
+      setGuideMap(normalizeGuide(data?.groups));
     } catch (err) {
-      console.warn('No se pudo cargar guía anatómica desde API, usando contenido local.', err);
-      setGuideError('No se pudo cargar la guía desde el servidor. Mostrando contenido local.');
-      setGuideMap(mergeWithLocal({}));
+      setGuideError(err.status === 403
+        ? 'Tu cuenta no tiene acceso a la guía.'
+        : 'No pudimos cargar la guía anatómica.');
+      setGuideMap({});
     } finally {
       if (!silent) setLoadingGuide(false);
     }
@@ -175,37 +153,26 @@ export default function GuiaAnatomica() {
 
   useEffect(() => { loadGuide(); }, []);
 
-  const currentMuscleData = guideMap[selectedMuscle] || guideMap.pectorales || MUSCLE_GROUPS.pectorales;
+  const currentMuscleData = guideMap[selectedMuscle] || Object.values(guideMap)[0];
 
-  // Cambiar músculo, sincronizar la vista y expandir su primer ejercicio.
   const handleSelectMuscle = (muscleId) => {
-    const target = guideMap[muscleId] || MUSCLE_GROUPS[muscleId];
+    const target = guideMap[muscleId];
     if (!target) return;
 
-    setSelectedMuscle(muscleId);
-
-    // Los músculos exclusivos de la espalda fuerzan la vista posterior.
-    if (target.views && !target.views.includes(view)) {
-      setView(target.views[0]);
+    if (muscleId !== selectedMuscle) {
+      setSelectedMuscle(muscleId);
+      setExpandedExerciseId(null);
     }
 
-    if (target.exercises?.length > 0) {
-      setExpandedExerciseId(target.exercises[0].id);
-    } else {
-      setExpandedExerciseId(null);
+    if (target.views?.length && !target.views.includes(view)) {
+      setHoveredMuscle(null);
+      setView(target.views[0]);
     }
   };
 
-  // Al cargar guía, asegurar ejercicio expandido válido.
-  useEffect(() => {
-    const exs = currentMuscleData?.exercises || [];
-    if (exs.length === 0) { setExpandedExerciseId(null); return; }
-    if (!exs.some((e) => e.id === expandedExerciseId)) setExpandedExerciseId(exs[0].id);
-  }, [currentMuscleData, expandedExerciseId]);
-
   // Filtrar ejercicios del músculo activo según dificultad.
   const filteredExercises = useMemo(() => {
-    return (currentMuscleData.exercises || []).filter((exercise) => {
+    return (currentMuscleData?.exercises || []).filter((exercise) => {
       return difficultyFilter === 'Todos' || exercise.difficulty === difficultyFilter;
     });
   }, [currentMuscleData, difficultyFilter]);
@@ -239,7 +206,7 @@ export default function GuiaAnatomica() {
         primaryFunctions: groupForm.primaryFunctionsText.split('\n').map((s) => s.trim()).filter(Boolean),
         views: currentMuscleData.views, // no se edita desde UI
       };
-      await updateAnatomyMuscle(selectedMuscle, payload);
+      await updateAnatomyMuscle(currentMuscleData.slug, payload);
       await loadGuide({ silent: true });
       setGroupModalOpen(false);
     } catch (err) {
@@ -268,7 +235,7 @@ export default function GuiaAnatomica() {
     try {
       const payload = formToExercisePayload(exerciseForm);
       if (exerciseModal.mode === 'create') {
-        const created = await createAnatomyExercise(selectedMuscle, payload);
+        const created = await createAnatomyExercise(currentMuscleData.slug, payload);
         await loadGuide({ silent: true });
         if (created?.id) setExpandedExerciseId(created.id);
       } else {
@@ -418,8 +385,25 @@ export default function GuiaAnatomica() {
     }
   };
 
+  if (!currentMuscleData) {
+    return (
+      <main className="anatomy-guide min-h-screen bg-[#100b18] px-6 py-16 text-center text-purple-50">
+        <h1 className="text-2xl font-bold">Guía anatómica</h1>
+        <p role="status" className="mt-3 text-purple-200">
+          {loadingGuide ? 'Cargando guía anatómica…' : guideError || 'La guía aún no tiene grupos musculares.'}
+        </p>
+        {!loadingGuide && (
+          <button type="button" onClick={() => loadGuide()} className="mt-3 min-h-11 text-violet-200 underline">
+            Reintentar
+          </button>
+        )}
+        <a href="/" className="mx-4 inline-block text-violet-200 underline">Volver al catálogo</a>
+      </main>
+    );
+  }
+
   return (
-    <div className="relative isolate min-h-screen bg-[#0b0714] text-purple-50 font-sans selection:bg-fuchsia-500 selection:text-white">
+    <div className="anatomy-guide relative isolate min-h-screen bg-[#0b0714] text-purple-50 selection:bg-violet-300 selection:text-violet-950">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
         <FluxLines
           colors={['#ffffff', '#7c3aed', '#ffffff']}
@@ -443,101 +427,84 @@ export default function GuiaAnatomica() {
         />
         <div className="absolute inset-0 bg-[#0b0714]/65" />
       </div>
-      {/* Encabezado de marca */}
-      <header className="sticky top-0 z-40 bg-[#0b0714]/90 backdrop-blur-md border-b border-purple-500/15">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img src="/img/Logo.png" alt="" className="h-11 w-20 shrink-0 object-cover" />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-black tracking-tight text-white">
-                  FIT<span className="text-fuchsia-400">NORIOS</span>
-                </span>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest bg-purple-950/60 text-purple-300 border border-purple-500/25">
-                  Training Lab
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 hidden sm:block">
-                Guía Anatómica Interactiva &amp; Equipamiento Deportivo
-              </p>
-            </div>
+      <header className="border-b border-purple-300/15">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <span className="text-base font-bold tracking-tight text-white">
+            FIT<span className="text-violet-300">NORIOS</span>
+          </span>
+          <div className="flex items-center gap-4 text-sm font-medium text-purple-200">
+            <a href="/" className="inline-flex min-h-11 items-center hover:text-white hover:underline">Ver catálogo</a>
+            <button type="button" onClick={logout} className="min-h-11 hover:text-white hover:underline">Cerrar sesión</button>
           </div>
-
-
         </div>
       </header>
 
-      {/* Hero compacto */}
-      <section className="border-b border-purple-500/10 bg-gradient-to-b from-[#160d24]/80 via-[#100a1c]/45 to-transparent">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-400/25 text-purple-300 text-xs font-bold mb-2.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                Mapa Muscular Interactivo 360° (14 Grupos Musculares)
-              </div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
-                Explora cada músculo y domina su{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-300 via-fuchsia-300 to-violet-300">
-                  ejecución técnica
-                </span>
-              </h1>
-              <p className="mt-2 text-sm sm:text-base text-slate-400 leading-relaxed">
-                Selecciona cualquier zona del modelo anatómico frontal o posterior para descubrir rutinas estructuradas,
-                pasos detallados, errores a evitar y los implementos Fitnorios ideales para potenciar tus resultados.
-              </p>
-            </div>
-
-
-          </div>
+      <main className="mx-auto max-w-7xl px-4 pb-12 pt-6 sm:px-6 sm:pt-9 lg:px-8">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-[1.1] tracking-tight text-white">
+            Guía anatómica
+          </h1>
+          <p className="mt-2 max-w-[60ch] text-base leading-relaxed text-purple-200/90">
+            Elige un grupo muscular para ver qué hace y cómo entrenarlo.
+          </p>
         </div>
-      </section>
 
-      {/* Contenido principal: modelo a la izquierda, rutinas a la derecha */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {guideError && (
-          <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-            {guideError}
-          </div>
-        )}
         {feedback && (
           <div className="mb-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100 flex items-start justify-between gap-3">
             <span>{feedback}</span>
-            <button type="button" onClick={() => setFeedback(null)} className="text-rose-200 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+            <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback(null)} className="text-rose-200 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
-            <AnatomyModel
-              view={view}
-              onToggleView={setView}
-              gender={gender}
-              onToggleGender={setGender}
-              selectedMuscle={selectedMuscle}
-              hoveredMuscle={hoveredMuscle}
-              onSelectMuscle={handleSelectMuscle}
-              onHoverMuscle={setHoveredMuscle}
-              muscleGroups={guideMap}
-            />
+        <div className="grid items-start gap-8 lg:grid-cols-12">
+          <section aria-labelledby="mapa-muscular" className="min-w-0 lg:col-span-5">
+            <div className="rounded-2xl border border-purple-300/20 bg-[#171022] p-4 sm:p-5">
+              <h2 id="mapa-muscular" tabIndex={-1} className="mb-3 text-xl font-semibold text-white">
+                Mapa muscular
+              </h2>
+              <MuscleDirectory
+                selectedMuscle={currentMuscleData.slug}
+                onSelect={handleSelectMuscle}
+                muscleGroups={guideMap}
+              />
+              <a href="#ejercicios-anatomia" className="my-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg bg-violet-300 px-3 py-2 text-sm font-bold text-[#211136] hover:bg-violet-200">
+                <span>Ver ejercicios de {currentMuscleData.name.toLocaleLowerCase('es')}</span>
+                <ArrowDown aria-hidden="true" className="h-4 w-4 shrink-0" />
+              </a>
+              <AnatomyModel
+                view={view}
+                onToggleView={(nextView) => { setHoveredMuscle(null); setView(nextView); }}
+                gender={gender}
+                onToggleGender={(nextGender) => { setHoveredMuscle(null); setGender(nextGender); }}
+                selectedMuscle={currentMuscleData.slug}
+                hoveredMuscle={hoveredMuscle}
+                onSelectMuscle={handleSelectMuscle}
+                onHoverMuscle={setHoveredMuscle}
+                muscleGroups={guideMap}
+              />
+              <a href="#ejercicios-anatomia" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet-200 hover:underline underline-offset-4">
+                Ir a los ejercicios <ArrowDown aria-hidden="true" className="h-4 w-4" />
+              </a>
+            </div>
+          </section>
 
-            <MuscleDirectory
-              selectedMuscle={selectedMuscle}
-              view={view}
-              onSelect={handleSelectMuscle}
-              onHover={setHoveredMuscle}
-              muscleGroups={guideMap}
-            />
-          </div>
-
-          <div className="lg:col-span-7 space-y-6">
+          <div className="min-w-0 space-y-5 lg:col-span-7">
             <MuscleOverview
               muscle={currentMuscleData}
               isAdmin={isAdmin}
               onEdit={openGroupEdit}
             />
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="ejercicios-anatomia" tabIndex={-1} className="text-xl font-semibold text-white">
+                Ejercicios de {currentMuscleData.name.toLocaleLowerCase('es')}
+              </h2>
+              <a href="#mapa-muscular" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet-200 hover:underline underline-offset-4">
+                <ArrowUp aria-hidden="true" className="h-4 w-4" /> Volver al mapa
+              </a>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex-1">
                 <RoutineFilters
                   difficulty={difficultyFilter}
@@ -557,7 +524,7 @@ export default function GuiaAnatomica() {
             </div>
 
             {loadingGuide ? (
-              <div className="rounded-2xl bg-[#130c1f]/70 border border-purple-500/20 p-8 text-center text-sm text-purple-200">
+              <div role="status" className="rounded-xl border border-purple-300/20 p-5 text-purple-200">
                 Cargando guía anatómica...
               </div>
             ) : (
@@ -582,19 +549,17 @@ export default function GuiaAnatomica() {
                     />
                   ))
                 ) : (
-                  <div className="rounded-2xl bg-[#130c1f]/70 border border-purple-500/20 p-8 text-center space-y-3">
-                    <p className="text-sm font-semibold text-purple-100">
-                      No hay ejercicios para{' '}
-                      <span className="text-fuchsia-300">{currentMuscleData.name}</span>{' '}
-                      con los filtros seleccionados.
+                  <div className="space-y-2 rounded-xl border border-purple-300/20 p-5">
+                    <p role="status" className="text-purple-100">
+                      {currentMuscleData.exercises?.length
+                        ? 'No hay ejercicios de este nivel para el grupo seleccionado.'
+                        : 'Todavía no hay ejercicios para este grupo muscular.'}
                     </p>
-                    <button
-                      type="button"
-                      onClick={clearFilters}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white text-xs font-bold cursor-pointer hover:from-purple-500 hover:to-fuchsia-500 transition-all"
-                    >
-                      Mostrar todos los ejercicios de {currentMuscleData.name}
-                    </button>
+                    {!!currentMuscleData.exercises?.length && (
+                      <button type="button" onClick={clearFilters} className="min-h-11 text-sm font-semibold text-violet-200 underline underline-offset-4">
+                        Ver todos los niveles
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

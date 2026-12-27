@@ -256,11 +256,11 @@ export async function fetchPasswordPolicy() {
 }
 
 /** Alta de usuario. Requiere un token de administrador activo. */
-export async function createUser(email, password) {
+export async function createUser(email, password, role) {
   const response = await apiFetch("/api/admin/users", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, role }),
   });
   const data = await readJson(response);
   if (!response.ok) {
@@ -268,6 +268,17 @@ export async function createUser(email, password) {
     error.status = response.status;
     throw error;
   }
+  return data;
+}
+
+export async function setGuideAccess(id, enabled) {
+  const response = await apiFetch(`/api/admin/users/${encodeURIComponent(id)}/guide-access`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) throw new Error(data?.message || "No se pudo actualizar el acceso");
   return data;
 }
 

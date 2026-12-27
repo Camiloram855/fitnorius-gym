@@ -1,8 +1,9 @@
 import { apiFetch } from "./client";
+import API_URL from "../config";
 
 export async function fetchAnatomyGuide() {
-  const res = await apiFetch("/api/anatomy/guide");
-  if (!res.ok) throw new Error("No se pudo cargar la guía anatómica");
+  const res = await apiFetch("/api/anatomy/guide", { cache: "no-store" });
+  if (!res.ok) throw Object.assign(new Error("No se pudo cargar la guía anatómica"), { status: res.status });
   return res.json();
 }
 
@@ -67,10 +68,22 @@ export async function deleteAnatomyExerciseVideo(id) {
 }
 
 export function resolveAnatomyVideoUrl(playbackUrl) {
-  if (!playbackUrl) return null;
-  if (/^https?:\/\//i.test(playbackUrl)) return playbackUrl;
-  const base = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-  return `${base}/${String(playbackUrl).replace(/^\/+/, "")}`;
+  const url = typeof playbackUrl === "string" ? playbackUrl.trim() : "";
+  if (!url) return null;
+  try {
+    const base = new URL(API_URL);
+    const video = new URL(url, base);
+    return video.origin === base.origin && /^\/api\/anatomy\/videos\/\d+\/content$/.test(video.pathname)
+      ? video.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAnatomyVideo(src, signal) {
+  const res = await apiFetch(src, { signal, cache: "no-store", redirect: "error", loading: false });
+  if (!res.ok) throw new Error("No se pudo cargar el video");
+  return res.blob();
 }
 export async function fetchAnatomyExerciseProducts(exerciseId, { includeAgotado = false } = {}) {
   const qs = includeAgotado ? "?includeAgotado=true" : "";

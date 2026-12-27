@@ -13,7 +13,7 @@ const DetalleProduct = lazy(() => import("./DetalleProduct"));
 const Login = lazy(() => import("./Login"));
 const Checkout = lazy(() => import("./Checkout"));
 import { CartProvider } from "./CartContext";
-import { AuthProvider, useAuth } from "./AuthContext";
+import { useAuth } from "./AuthContext";
 const ScratchAdminDashboard = lazy(() => import("./ScratchAdminDashboard"));
 
 // Componente interno que ya tiene acceso al AuthContext
@@ -62,10 +62,8 @@ function CatalogContent() {
 
 export default function Catalog() {
   return (
-    <AuthProvider>
-      <CartProvider>
-        <CatalogContent />
-      </CartProvider>
-    </AuthProvider>
+    <CartProvider>
+      <CatalogContent />
+    </CartProvider>
   );
 }
