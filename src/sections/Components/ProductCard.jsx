@@ -184,7 +184,7 @@ export default function ProductCard({ product, onDelete, onUpdate }) {
             </div>
           )}
 
-          <ProductImage
+          <ProductImage profile="card"
             src={imageSrc}
             alt={product.name}
             className="relative z-[1] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"

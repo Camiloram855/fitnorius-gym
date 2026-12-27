@@ -1,3 +1,4 @@
+import CategoryThumbnail from "../../components/CategoryThumbnail";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { apiFetch } from "../../api/client";
 import API_BASE_URL from "../../config";
@@ -379,7 +380,7 @@ useEffect(() => {
             msOverflowStyle: "none",
           }}
         >
-          {categories.map((category) => (
+          {categories.map((category, index) => (
             <div
               key={category.id}
               className="snap-start flex-shrink-0 group cursor-pointer px-2 py-2 transition-all duration-200 hover:bg-white/5 rounded-2xl"
@@ -397,7 +398,9 @@ useEffect(() => {
                       : "border-transparent"
                   }`}
                 >
-                <img
+                <CategoryThumbnail
+                  scrollRef={scrollRef}
+                  priority={index < 3}
                   src={category.imageUrl}
                   alt={category.name}
                   className={`w-20 h-20 md:w-24 md:h-24 rounded-full object-cover shadow-md border transition-all duration-300 ${

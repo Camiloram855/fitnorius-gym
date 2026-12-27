@@ -468,7 +468,7 @@ export function PromoCard({ product, onView, onAdd, fluid = false }) {
       >
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#2a2140_0%,#1a1626_60%,#141020_100%)]" />
 
-        <ProductImage
+        <ProductImage profile="card"
           src={productImageUrl(product, API_URL)}
           alt={product.name}
           className="relative z-[1] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"

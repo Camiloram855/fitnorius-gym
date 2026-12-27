@@ -1,4 +1,18 @@
 {
+  "images": {
+    "sizes": [200, 400, 600, 900, 1200, 1920],
+    "qualities": [80],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 2592000,
+    "localPatterns": [],
+    "remotePatterns": [{
+      "protocol": "https",
+      "hostname": "fitnorius-backend-production.up.railway.app",
+      "port": "",
+      "pathname": "^/api/media/fitnorius/(products|categories|banner|promo-banner|promotion-popup|images)(/gallery)?/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp|avif)$",
+      "search": ""
+    }]
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/" }
   ],

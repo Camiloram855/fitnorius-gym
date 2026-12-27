@@ -555,6 +555,7 @@ const handleReplaceImage = (thumb, file) => {
                         }`}
                       >
                         <ProductImage
+                          profile="thumbnail"
                           src={thumb.src}
                           alt={`${product.name} - vista ${idx + 1} de ${thumbs.length}`}
                           className="w-full h-full object-cover"
@@ -821,6 +822,7 @@ const handleReplaceImage = (thumb, file) => {
                       <div className="bg-white/[0.04] border border-white/10 rounded-2xl overflow-hidden transition-all duration-300 group-hover:border-purple-400/40 group-hover:bg-white/[0.06] group-hover:-translate-y-1">
                         <div className="relative w-full aspect-square overflow-hidden">
                           <ProductImage
+                            profile="card"
                             src={imgSrc}
                             alt={item.name}
                             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"

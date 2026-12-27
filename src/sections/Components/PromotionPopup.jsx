@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿import ResponsiveImage from "../../components/ResponsiveImage";
+import { useEffect, useState } from "react";
 import { apiFetch } from "../../api/client";
 import { X } from "lucide-react";
 import API_URL from "../../config";
@@ -111,7 +112,9 @@ export default function PromotionPopup() {
         </button>
 
         {/* Imagen sin recorte */}
-        <img
+        <ResponsiveImage
+          profile="detail"
+          decoding="async"
           src={popup.imageUrl}
           onError={() => setMounted(false)}
           alt="Promoción especial"
