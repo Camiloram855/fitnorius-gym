@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Dumbbell, Plus, Sparkles, X } from 'lucide-react';
+import { Plus, Sparkles, X } from 'lucide-react';
 
 import {
   AnatomyModel,
@@ -9,6 +9,7 @@ import {
   ProductQuickViewModal,
   RoutineFilters,
 } from '../components/GuiaAnatomica';
+import FluxLines from '../components/backgrounds/FluxLines';
 import ModalShell from '../components/ModalShell.jsx';
 import { MUSCLE_GROUPS } from '../data/guiaAnatomica';
 import { useAuth } from './AuthContext.jsx';
@@ -418,14 +419,35 @@ export default function GuiaAnatomica() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0714] text-purple-50 font-sans selection:bg-fuchsia-500 selection:text-white">
+    <div className="relative isolate min-h-screen bg-[#0b0714] text-purple-50 font-sans selection:bg-fuchsia-500 selection:text-white">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+        <FluxLines
+          colors={['#ffffff', '#7c3aed', '#ffffff']}
+          glow={2}
+          rimWidth={0.2}
+          lineWidth={1}
+          flowDirection="down"
+          mouseInteraction
+          clickSwirl
+          speed={0.5}
+          scale={1.6}
+          turbulence={1}
+          fluidity={0.1}
+          sharpness={2.5}
+          shimmer={1.5}
+          mouseStrength={1}
+          mouseRadius={0.35}
+          intro
+          lightMode={false}
+          dpr={1}
+        />
+        <div className="absolute inset-0 bg-[#0b0714]/65" />
+      </div>
       {/* Encabezado de marca */}
       <header className="sticky top-0 z-40 bg-[#0b0714]/90 backdrop-blur-md border-b border-purple-500/15">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-fuchsia-500 flex items-center justify-center text-white font-black shadow-lg shadow-purple-900/40">
-              <Dumbbell className="w-5 h-5 stroke-[2.5]" />
-            </div>
+            <img src="/img/Logo.png" alt="" className="h-11 w-20 shrink-0 object-cover" />
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-lg font-black tracking-tight text-white">
@@ -446,7 +468,7 @@ export default function GuiaAnatomica() {
       </header>
 
       {/* Hero compacto */}
-      <section className="border-b border-purple-500/10 bg-gradient-to-b from-[#160d24] via-[#100a1c] to-[#0b0714]">
+      <section className="border-b border-purple-500/10 bg-gradient-to-b from-[#160d24]/80 via-[#100a1c]/45 to-transparent">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="max-w-2xl">
